@@ -28,6 +28,10 @@ dated release when a version is cut.
 - **FreeScout Trigger**: activating a workflow no longer fails when FreeScout returns the new webhook's ID only in the `Resource-ID` header.
 - **FreeScout Trigger**: changing the selected **events** of an active trigger now re-registers the webhook with the new events (previously the old webhook was kept with the old events). Webhooks beyond the first page of FreeScout's webhook list are found as well.
 
+### Thanks
+
+Thanks to @mokkin for the fixes and new features in #3.
+
 ## 0.4.0 - 2026-07-08
 
 ### Added
