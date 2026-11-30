@@ -72,7 +72,7 @@ export const reportDescription: INodeProperties[] = [
 				description:
 					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
-			{ displayName: 'Tag', name: 'tag', type: 'string', default: '', description: 'Requires the Tags module' },
+			{ displayName: 'Tag ID', name: 'tag', type: 'string', default: '', description: 'ID of the tag (requires the Tags module)' },
 			{ displayName: 'To', name: 'to', type: 'dateTime', default: '', description: 'Defaults to today' },
 			{
 				displayName: 'Type',

@@ -84,11 +84,12 @@ describe('node description', () => {
 		}
 	});
 
-	it('asks for the customer when creating a customer thread', () => {
+	it('offers an optional customer email when creating a customer thread', () => {
 		const field = properties.find(
 			(p) => p.name === 'customerEmail' && p.displayOptions?.show?.resource?.includes('thread'),
 		);
 		expect(field?.displayOptions?.show?.type).toEqual(['customer']);
+		expect(field?.required).toBeFalsy();
 		expect(field?.routing?.send?.property).toBe('customer.email');
 	});
 });

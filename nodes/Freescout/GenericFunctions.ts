@@ -154,6 +154,11 @@ export async function presendThreadBody(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body = pruneEmpty((requestOptions.body as IDataObject) ?? {});
+	// Customer Email is optional: without a customer, FreeScout uses the conversation's
+	// customer. An empty email would make FreeScout try to create an empty customer.
+	const customer = buildCustomerObject((body.customer as IDataObject) ?? {});
+	if (Object.keys(customer).length) body.customer = customer;
+	else delete body.customer;
 	const binaryAttachments = await buildBinaryAttachments.call(
 		this,
 		this.getNodeParameter('additionalFields.binaryAttachments', '') as string,

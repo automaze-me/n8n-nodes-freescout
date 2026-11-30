@@ -100,6 +100,22 @@ describe('presendThreadBody', () => {
 		} as unknown as IHttpRequestOptions);
 		expect(result.body).toEqual({ type: 'note', text: 'x' });
 	});
+
+	it('drops an empty customer so FreeScout uses the conversation customer', async () => {
+		const { ctx } = context({ additionalFields: {} });
+		const result = await presendThreadBody.call(ctx as unknown as IExecuteSingleFunctions, {
+			body: { type: 'customer', text: 'x', customer: { email: '' } },
+		} as unknown as IHttpRequestOptions);
+		expect(result.body).toEqual({ type: 'customer', text: 'x' });
+	});
+
+	it('keeps a given customer email', async () => {
+		const { ctx } = context({ additionalFields: {} });
+		const result = await presendThreadBody.call(ctx as unknown as IExecuteSingleFunctions, {
+			body: { type: 'customer', text: 'x', customer: { email: 'm@x.io' } },
+		} as unknown as IHttpRequestOptions);
+		expect(result.body).toEqual({ type: 'customer', text: 'x', customer: { email: 'm@x.io' } });
+	});
 });
 
 describe('buildThread with dropdown values', () => {

@@ -58,9 +58,8 @@ export const threadCreateDescription: INodeProperties[] = [
 		type: 'string',
 		placeholder: 'name@email.com',
 		default: '',
-		required: true,
 		displayOptions: { show: { ...show, type: ['customer'] } },
-		description: 'Email of the customer adding the thread (required by FreeScout for customer threads)',
+		description: "Email of the customer adding the thread. If empty, FreeScout uses the conversation's customer.",
 		routing: { send: { type: 'body', property: 'customer.email' } },
 	},
 	{
