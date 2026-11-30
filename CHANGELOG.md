@@ -7,6 +7,8 @@ dated release when a version is cut.
 
 ## [Unreleased]
 
+## 0.5.0 - 2026-11-30
+
 ### Added
 
 - **Dropdowns** for mailboxes, folders and users (Conversation Create/Update/Get Many filters, Thread Create, Mailbox, User Delete, Timelog, Report). IDs can still be set with an expression.
