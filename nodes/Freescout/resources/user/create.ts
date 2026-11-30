@@ -16,6 +16,7 @@ export const userCreateDescription: INodeProperties[] = [
 		displayOptions: { show },
 		options: [
 			{ displayName: 'Alternate Emails', name: 'alternateEmails', type: 'string', default: '', description: 'Comma-separated', routing: { send: { type: 'body', property: 'alternateEmails' } } },
+			{ displayName: 'Available', name: 'available', type: 'boolean', default: true, description: 'Whether the user is available', routing: { send: { type: 'body', property: 'available' } } },
 			{ displayName: 'Job Title', name: 'jobTitle', type: 'string', default: '', routing: { send: { type: 'body', property: 'jobTitle' } } },
 			{ displayName: 'Password', name: 'password', type: 'string', typeOptions: { password: true }, default: '', routing: { send: { type: 'body', property: 'password' } } },
 			{ displayName: 'Phone', name: 'phone', type: 'string', default: '', routing: { send: { type: 'body', property: 'phone' } } },

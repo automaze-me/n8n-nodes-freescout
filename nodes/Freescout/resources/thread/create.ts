@@ -42,12 +42,14 @@ export const threadCreateDescription: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'text' } },
 	},
 	{
-		displayName: 'User ID',
+		displayName: 'User Name or ID',
 		name: 'user',
-		type: 'number',
-		default: 0,
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getUsers' },
+		default: '',
 		displayOptions: { show: { ...show, type: ['message', 'note'] } },
-		description: 'ID of the user adding the thread (required for message/note)',
+		description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		hint: 'The user adding the thread (required for message/note)',
 		routing: { send: { type: 'body', property: 'user' } },
 	},
 	{
@@ -69,6 +71,7 @@ export const threadCreateDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show },
 		options: [
+			{ displayName: 'Attachments (Binary Properties)', name: 'binaryAttachments', type: 'string', default: '', placeholder: 'data, attachment_1', description: 'Comma-separated names of binary properties of the input item to attach. Combined with Attachments (JSON).' },
 			{ displayName: 'Attachments (JSON)', name: 'attachments', type: 'json', default: '[]', description: 'Array of { fileName, mimeType, data (base64) or fileUrl }', routing: { send: { type: 'body', property: 'attachments' } } },
 			{ displayName: 'BCC', name: 'bcc', type: 'string', typeOptions: { multipleValues: true }, default: [], routing: { send: { type: 'body', property: 'bcc' } } },
 			{ displayName: 'CC', name: 'cc', type: 'string', typeOptions: { multipleValues: true }, default: [], routing: { send: { type: 'body', property: 'cc' } } },

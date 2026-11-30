@@ -7,8 +7,19 @@ dated release when a version is cut.
 
 ## [Unreleased]
 
+### Added
+
+- **Dropdowns** for mailboxes, folders and users (Conversation Create/Update/Get Many filters, Thread Create, Mailbox, User Delete, Timelog, Report). IDs can still be set with an expression.
+- **Conversation → Add Tags / Remove Tags**: change single tags without replacing the whole list.
+- **Thread → Get Many**: the threads of a conversation, one item per thread.
+- **Thread → Create**: attach files from **binary data** of the input item.
+- **Timelog** resource (Time Tracking module): log time on a conversation, list timelogs with filters.
+- **Report** resource (Reports module): conversations, productivity, satisfaction and time tracking reports.
+- **User → Get Current User**, **User → Delete** can reassign the deleted user's conversations per mailbox, **User → Create** has an *Available* option.
+
 ### Fixed
 
+- **Return All** no longer ignores the selected **filters**. Previously every page was requested without filters, so e.g. "all conversations of mailbox X" returned all conversations.
 - **Create** operations now return the **ID** of the new record (`{ success, statusCode, id }`). FreeScout answers with `201 Created`, an empty body and the ID in the `Resource-ID` header, so the output item used to be empty. **Update** and **Delete** operations now return `{ success, statusCode }` instead of an empty item.
 - **Thread → Create** with type *Customer* now asks for the **Customer Email**, which FreeScout requires for customer threads.
 - **Conversation → Update** no longer sends `byUser: 0` when *By User* is left empty.

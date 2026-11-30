@@ -5,14 +5,15 @@ const show = { resource: ['conversation'], operation: ['create'] };
 
 export const conversationCreateDescription: INodeProperties[] = [
 	{
-		displayName: 'Mailbox ID',
+		displayName: 'Mailbox Name or ID',
 		name: 'mailboxId',
-		type: 'number',
-		default: 0,
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getMailboxes' },
+		default: '',
 		required: true,
 		displayOptions: { show },
 		routing: { send: { type: 'body', property: 'mailboxId' } },
-		description: 'ID of the mailbox to create the conversation in',
+		description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 	},
 	{
 		displayName: 'Type',
@@ -101,12 +102,14 @@ export const conversationCreateDescription: INodeProperties[] = [
 						description: 'The thread body',
 					},
 					{
-						displayName: 'User ID',
+						displayName: 'User Name or ID',
 						name: 'user',
-						type: 'number',
-						default: 0,
+						type: 'options',
+						typeOptions: { loadOptionsMethod: 'getUsers' },
+						default: '',
 						displayOptions: { show: { type: ['message', 'note'] } },
-						description: 'ID of the agent adding the thread (required for message/note)',
+						description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+						hint: 'The agent adding the thread (required for message/note)',
 					},
 					{
 						displayName: 'Options',
@@ -182,10 +185,12 @@ export const conversationCreateDescription: INodeProperties[] = [
 		displayOptions: { show },
 		options: [
 			{
-				displayName: 'Assign To (User ID)',
+				displayName: 'Assign To Name or ID',
 				name: 'assignTo',
-				type: 'number',
-				default: 0,
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getUsers' },
+				default: '',
+				description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 				routing: { send: { type: 'body', property: 'assignTo' } },
 			},
 			{
