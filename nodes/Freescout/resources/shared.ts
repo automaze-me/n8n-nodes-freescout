@@ -1,4 +1,4 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 
 /**
  * FreeScout paginates with page/pageSize (1-based) and returns
@@ -9,10 +9,12 @@ export const paginationOperation = {
 		type: 'generic' as const,
 		properties: {
 			continue: '={{ $response.body.page.number < $response.body.page.totalPages }}',
+			// Replace the whole `qs` object on purpose: n8n merges this shallowly into the
+			// request options, so a plain `{ qs: { page } }` would drop all filters
+			// (and pageSize) on every page.
 			request: {
-				qs: {
-					page: '={{ ($response.body.page.number || 0) + 1 }}',
-				},
+				// An expression is allowed here at runtime; the type only declares objects.
+				qs: '={{ { ...$request.qs, page: ($response.body?.page?.number ?? 0) + 1 } }}' as unknown as IDataObject,
 			},
 		},
 	},
