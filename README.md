@@ -58,6 +58,8 @@ Create a **FreeScout API** credential in n8n with three fields:
 | Update | Update a conversation's status, assignee, subject, etc. |
 | Delete | Delete a conversation |
 | Update Tags | Set the tags on a conversation |
+| Add Tags | Add tags to a conversation, keeping the existing ones |
+| Remove Tags | Remove tags from a conversation, keeping the others |
 | Update Custom Fields | Set custom field values on a conversation |
 | Get Timelogs | Retrieve time log entries for a conversation |
 
@@ -65,7 +67,8 @@ Create a **FreeScout API** credential in n8n with three fields:
 
 | Operation | Description |
 |---|---|
-| Create | Add a reply, note, or message to a conversation |
+| Create | Add a reply, note, or message to a conversation (attachments as JSON or from binary data) |
+| Get Many | Get the threads of a conversation, one item per thread |
 
 #### Customer
 
@@ -105,7 +108,25 @@ Create a **FreeScout API** credential in n8n with three fields:
 | Create | Create a new user |
 | Get | Retrieve a user by ID |
 | Get Many | List users |
-| Delete | Delete a user |
+| Delete | Delete a user, optionally reassigning their conversations per mailbox |
+| Get Current User | Get the user the API key belongs to (personal API keys only) |
+
+#### Timelog
+
+| Operation | Description |
+|---|---|
+| Create | Log time on a conversation |
+| Get Many | List timelogs, filtered by conversation, user and date range |
+
+#### Report
+
+| Operation | Description |
+|---|---|
+| Get | Get the conversations, productivity, satisfaction or time tracking report |
+
+Mailboxes, folders and users can be picked from dropdowns loaded from your FreeScout instance (or set by ID with an expression).
+
+Create operations output the new record's `id` (FreeScout returns it in the `Resource-ID` header); update and delete operations output `{ success, statusCode }`.
 
 #### Tag
 
@@ -135,6 +156,8 @@ In addition, some individual operations require further optional FreeScout modul
 | Customer → Update Customer Fields | [CustomFields](https://freescout.net/module/custom-fields/) |
 | Mailbox → Get Custom Fields | [CustomFields](https://freescout.net/module/custom-fields/) |
 | Conversation → Get Many (tag filter) | [Tags](https://freescout.net/module/tags/) |
+| Timelog resource | Time Tracking |
+| Report resource | Reports |
 | Organization resource (all operations) | [CRM (Customers Management)](https://freescout.net/module/crm/) |
 | Customer → Get/Set/Remove Organization | [CRM (Customers Management)](https://freescout.net/module/crm/) |
 

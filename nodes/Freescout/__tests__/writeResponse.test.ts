@@ -8,6 +8,7 @@ import type {
 import {
 	getResourceId,
 	presendConversationUpdateBody,
+	tagChangePostReceive,
 	writeResponsePostReceive,
 } from '../GenericFunctions';
 import { Freescout } from '../Freescout.node';
@@ -74,7 +75,12 @@ describe('node description', () => {
 		);
 		expect(writes.length).toBeGreaterThan(0);
 		for (const property of writes) {
-			expect(property.routing?.output?.postReceive).toContain(writeResponsePostReceive);
+			const postReceive = property.routing?.output?.postReceive ?? [];
+			expect(postReceive.length).toBeGreaterThan(0);
+			// Add/Remove Tags use their own postReceive that reports the change
+			if (!postReceive.includes(tagChangePostReceive)) {
+				expect(postReceive).toContain(writeResponsePostReceive);
+			}
 		}
 	});
 

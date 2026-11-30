@@ -5,10 +5,12 @@ const show = { resource: ['mailbox'], operation: ['getFolders'] };
 
 export const mailboxFoldersDescription: INodeProperties[] = [
 	{
-		displayName: 'Mailbox ID',
+		displayName: 'Mailbox Name or ID',
 		name: 'mailboxId',
-		type: 'string',
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getMailboxes' },
 		default: '',
+		description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 		required: true,
 		displayOptions: { show },
 		routing: {

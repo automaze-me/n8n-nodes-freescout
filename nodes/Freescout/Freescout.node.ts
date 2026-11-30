@@ -7,6 +7,9 @@ import { userDescription } from './resources/user';
 import { mailboxDescription } from './resources/mailbox';
 import { tagDescription } from './resources/tag';
 import { webhookDescription } from './resources/webhook';
+import { timelogDescription } from './resources/timelog';
+import { reportDescription } from './resources/report';
+import { getFolders, getMailboxes, getUsers } from './GenericFunctions';
 
 export class Freescout implements INodeType {
 	description: INodeTypeDescription = {
@@ -40,8 +43,10 @@ export class Freescout implements INodeType {
 					{ name: 'Customer', value: 'customer' },
 					{ name: 'Mailbox', value: 'mailbox' },
 					{ name: 'Organization', value: 'organization' },
+					{ name: 'Report', value: 'report', description: 'Requires the Reports module' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Thread', value: 'thread' },
+					{ name: 'Timelog', value: 'timelog', description: 'Requires the Time Tracking module' },
 					{ name: 'User', value: 'user' },
 					{ name: 'Webhook', value: 'webhook' },
 				],
@@ -55,6 +60,12 @@ export class Freescout implements INodeType {
 			...mailboxDescription,
 			...tagDescription,
 			...webhookDescription,
+			...timelogDescription,
+			...reportDescription,
 		],
+	};
+
+	methods = {
+		loadOptions: { getFolders, getMailboxes, getUsers },
 	};
 }

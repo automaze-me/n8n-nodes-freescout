@@ -1,11 +1,15 @@
 import type {
 	IDataObject,
 	IExecuteSingleFunctions,
+	IHttpRequestMethods,
 	IHttpRequestOptions,
+	ILoadOptionsFunctions,
 	IN8nHttpFullResponse,
 	INodeExecutionData,
+	INodePropertyOptions,
+	JsonObject,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 export function normalizeBaseUrl(url: string): string {
 	return (url ?? '').replace(/\/+$/, '');
@@ -91,8 +95,8 @@ export function buildThread(entry: IDataObject): IDataObject {
 	if (entry.type === 'customer') {
 		const email = ((opts.customerEmail as string) ?? '').trim();
 		if (email) thread.customer = { email };
-	} else if (typeof entry.user === 'number' && entry.user > 0) {
-		thread.user = entry.user;
+	} else if (Number(entry.user) > 0) {
+		thread.user = Number(entry.user);
 	}
 	if (opts.state) thread.state = opts.state;
 	if (opts.imported === true) thread.imported = true;
@@ -149,7 +153,258 @@ export async function presendThreadBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	requestOptions.body = pruneEmpty((requestOptions.body as IDataObject) ?? {});
+	const body = pruneEmpty((requestOptions.body as IDataObject) ?? {});
+	const binaryAttachments = await buildBinaryAttachments.call(
+		this,
+		this.getNodeParameter('additionalFields.binaryAttachments', '') as string,
+	);
+	if (binaryAttachments.length) {
+		const fromJson = typeof body.attachments === 'string' ? safeJsonArray(body.attachments) : body.attachments;
+		body.attachments = [...(Array.isArray(fromJson) ? fromJson : []), ...binaryAttachments];
+	}
+	requestOptions.body = body;
+	return requestOptions;
+}
+
+function safeJsonArray(value: string): unknown[] {
+	try {
+		const parsed = JSON.parse(value);
+		return Array.isArray(parsed) ? parsed : [];
+	} catch {
+		return [];
+	}
+}
+
+/** Split a comma-separated string into trimmed, non-empty parts. */
+export function splitList(value: unknown): string[] {
+	if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
+	return String(value ?? '')
+		.split(',')
+		.map((v) => v.trim())
+		.filter(Boolean);
+}
+
+/**
+ * Build FreeScout attachment objects ({ fileName, mimeType, data: base64 }) from
+ * binary properties of the current input item.
+ */
+export async function buildBinaryAttachments(
+	this: IExecuteSingleFunctions,
+	propertyNames: string,
+): Promise<IDataObject[]> {
+	const attachments: IDataObject[] = [];
+	for (const name of splitList(propertyNames)) {
+		const binary = this.helpers.assertBinaryData(name);
+		const buffer = await this.helpers.getBinaryDataBuffer(name);
+		attachments.push({
+			fileName: binary.fileName ?? name,
+			mimeType: binary.mimeType ?? 'application/octet-stream',
+			data: buffer.toString('base64'),
+		});
+	}
+	return attachments;
+}
+
+/** Programmatic request against the FreeScout API (used by preSend hooks and load options). */
+export async function freescoutApiRequest(
+	this: IExecuteSingleFunctions | ILoadOptionsFunctions,
+	method: IHttpRequestMethods,
+	resource: string,
+	qs: IDataObject = {},
+	body?: IDataObject,
+): Promise<IDataObject> {
+	const credentials = await this.getCredentials('freescoutApi');
+	const options: IHttpRequestOptions = {
+		method,
+		url: `${normalizeBaseUrl(credentials.baseUrl as string)}/api${resource}`,
+		qs,
+		headers: { Accept: 'application/json' },
+		json: true,
+	};
+	if (body) options.body = body;
+	try {
+		const response = await this.helpers.httpRequestWithAuthentication.call(this, 'freescoutApi', options);
+		return (response !== null && typeof response === 'object' ? response : {}) as IDataObject;
+	} catch (error) {
+		throw new NodeApiError(this.getNode(), error as JsonObject);
+	}
+}
+
+/** Fetch every entry of a paginated list endpoint (`_embedded[key]` + `page`). */
+export async function freescoutApiRequestAll(
+	this: IExecuteSingleFunctions | ILoadOptionsFunctions,
+	resource: string,
+	key: string,
+	qs: IDataObject = {},
+): Promise<IDataObject[]> {
+	const results: IDataObject[] = [];
+	for (let page = 1; ; page++) {
+		const body = await freescoutApiRequest.call(this, 'GET', resource, { ...qs, page, pageSize: 100 });
+		const list = ((body._embedded as IDataObject)?.[key] as IDataObject[]) ?? [];
+		results.push(...list);
+		const pageInfo = (body.page as IDataObject) ?? {};
+		if (list.length === 0 || Number(pageInfo.number ?? page) >= Number(pageInfo.totalPages ?? 0)) {
+			return results;
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Load options (dropdowns)
+// ---------------------------------------------------------------------------
+
+const byName = (a: INodePropertyOptions, b: INodePropertyOptions) => a.name.localeCompare(b.name);
+
+export async function getMailboxes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+	const mailboxes = await freescoutApiRequestAll.call(this, '/mailboxes', 'mailboxes');
+	return mailboxes
+		.map((m) => ({ name: String(m.name ?? m.id), value: m.id as number, description: m.email as string }))
+		.sort(byName);
+}
+
+export async function getUsers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+	const users = await freescoutApiRequestAll.call(this, '/users', 'users');
+	return users
+		.map((u) => ({
+			name: [u.firstName, u.lastName].filter(Boolean).join(' ') || String(u.email ?? u.id),
+			value: u.id as number,
+			description: u.email as string,
+		}))
+		.sort(byName);
+}
+
+/** Folders of the mailbox selected in `mailboxId` or `filters.mailboxId`. */
+export async function getFolders(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+	let mailboxId: unknown;
+	for (const path of ['filters.mailboxId', 'mailboxId']) {
+		try {
+			mailboxId = this.getCurrentNodeParameter(path);
+		} catch {
+			mailboxId = undefined;
+		}
+		if (mailboxId) break;
+	}
+	if (!mailboxId) return [];
+	const body = await freescoutApiRequest.call(this, 'GET', `/mailboxes/${mailboxId}/folders`, {
+		pageSize: 500,
+	});
+	const folders = ((body._embedded as IDataObject)?.folders as IDataObject[]) ?? [];
+	return folders.map((f) => ({ name: String(f.name ?? f.id), value: f.id as number }));
+}
+
+// ---------------------------------------------------------------------------
+// Conversation tags: add / remove (FreeScout only supports replacing the list)
+// ---------------------------------------------------------------------------
+
+/** Merge `changes` into `current` (add) or remove them (remove), case-insensitively. */
+export function mergeTags(current: string[], changes: string[], mode: 'add' | 'remove'): string[] {
+	const lower = (v: string) => v.toLowerCase();
+	if (mode === 'remove') {
+		const remove = new Set(changes.map(lower));
+		return current.filter((tag) => !remove.has(lower(tag)));
+	}
+	const result = [...current];
+	for (const tag of changes) {
+		if (!result.some((existing) => lower(existing) === lower(tag))) result.push(tag);
+	}
+	return result;
+}
+
+async function presendTagChange(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+	mode: 'add' | 'remove',
+): Promise<IHttpRequestOptions> {
+	const conversationId = this.getNodeParameter('conversationId') as string;
+	const conversation = await freescoutApiRequest.call(this, 'GET', `/conversations/${conversationId}`, {
+		embed: 'tags',
+	});
+	const current = (((conversation._embedded as IDataObject)?.tags as IDataObject[]) ?? [])
+		.map((tag) => String(tag.name ?? ''))
+		.filter(Boolean);
+	const changes = splitList(this.getNodeParameter('tags', []));
+	requestOptions.body = { tags: mergeTags(current, changes, mode) };
+	return requestOptions;
+}
+
+export async function presendAddTags(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	return await presendTagChange.call(this, requestOptions, 'add');
+}
+
+export async function presendRemoveTags(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	return await presendTagChange.call(this, requestOptions, 'remove');
+}
+
+/** Output of Add/Remove Tags: what was changed, instead of an empty 204 item. */
+export async function tagChangePostReceive(
+	this: IExecuteSingleFunctions,
+	_items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	const operation = this.getNodeParameter('operation') as string;
+	const tags = splitList(this.getNodeParameter('tags', []));
+	return [
+		{
+			json: {
+				success: true,
+				statusCode: response.statusCode,
+				conversationId: this.getNodeParameter('conversationId') as string,
+				[operation === 'removeTags' ? 'removedTags' : 'addedTags']: tags,
+			},
+		},
+	];
+}
+
+// ---------------------------------------------------------------------------
+// User delete: reassign conversations (assignTo[MAILBOX_ID]=USER_ID)
+// ---------------------------------------------------------------------------
+
+export async function presendUserDelete(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const reassign = this.getNodeParameter('reassign', {}) as IDataObject;
+	const qs = (requestOptions.qs as IDataObject) ?? {};
+	for (const entry of (reassign.entries as IDataObject[]) ?? []) {
+		if (entry.mailboxId && entry.assigneeId) qs[`assignTo[${entry.mailboxId}]`] = entry.assigneeId;
+	}
+	requestOptions.qs = qs;
+	return requestOptions;
+}
+
+// ---------------------------------------------------------------------------
+// Reports: filters[...] / chart[...] query keys
+// ---------------------------------------------------------------------------
+
+/** Take the calendar day as entered (Y-m-d) without converting to UTC. */
+export function toYmd(value: unknown): string | undefined {
+	if (value === undefined || value === null || value === '') return undefined;
+	const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+	return match ? match[1] : String(value);
+}
+
+export async function presendReport(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const f = this.getNodeParameter('reportFilters', {}) as IDataObject;
+	requestOptions.qs = pruneEmpty({
+		...((requestOptions.qs as IDataObject) ?? {}),
+		'filters[from]': toYmd(f.from),
+		'filters[to]': toYmd(f.to),
+		'filters[mailbox]': f.mailbox,
+		'filters[type]': f.type,
+		'filters[user]': f.user,
+		'filters[tag]': f.tag,
+		'chart[type]': f.chartType,
+		'chart[group_by]': f.groupBy,
+	});
 	return requestOptions;
 }
 
