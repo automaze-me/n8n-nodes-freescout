@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['customer'], operation: ['update'] };
 
@@ -10,7 +11,7 @@ export const customerUpdateDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show },
-		routing: { request: { method: 'PUT', url: '=/customers/{{$value}}' } },
+		routing: { request: { method: 'PUT', url: '=/customers/{{$value}}' }, output: { postReceive: [writeResponsePostReceive] } },
 	},
 	{
 		displayName: 'Update Fields',

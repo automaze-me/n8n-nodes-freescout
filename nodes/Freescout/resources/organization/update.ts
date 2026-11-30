@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 import { presendOrganizationJson } from './create';
 
 const show = { resource: ['organization'], operation: ['update'] };
@@ -13,6 +14,7 @@ export const organizationUpdateDescription: INodeProperties[] = [
 		displayOptions: { show },
 		routing: {
 			request: { method: 'PUT', url: '=/organizations/{{$value}}' },
+			output: { postReceive: [writeResponsePostReceive] },
 			send: { preSend: [presendOrganizationJson] },
 		},
 	},

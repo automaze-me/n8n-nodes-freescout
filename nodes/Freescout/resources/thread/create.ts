@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { presendThreadBody } from '../../GenericFunctions';
+import { presendThreadBody, writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['thread'], operation: ['create'] };
 
@@ -13,6 +13,7 @@ export const threadCreateDescription: INodeProperties[] = [
 		displayOptions: { show },
 		routing: {
 			request: { method: 'POST', url: '=/conversations/{{$value}}/threads' },
+			output: { postReceive: [writeResponsePostReceive] },
 			send: { preSend: [presendThreadBody] },
 		},
 	},
@@ -48,6 +49,17 @@ export const threadCreateDescription: INodeProperties[] = [
 		displayOptions: { show: { ...show, type: ['message', 'note'] } },
 		description: 'ID of the user adding the thread (required for message/note)',
 		routing: { send: { type: 'body', property: 'user' } },
+	},
+	{
+		displayName: 'Customer Email',
+		name: 'customerEmail',
+		type: 'string',
+		placeholder: 'name@email.com',
+		default: '',
+		required: true,
+		displayOptions: { show: { ...show, type: ['customer'] } },
+		description: 'Email of the customer adding the thread (required by FreeScout for customer threads)',
+		routing: { send: { type: 'body', property: 'customer.email' } },
 	},
 	{
 		displayName: 'Additional Fields',

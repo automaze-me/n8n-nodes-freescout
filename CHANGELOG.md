@@ -7,6 +7,14 @@ dated release when a version is cut.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Create** operations now return the **ID** of the new record (`{ success, statusCode, id }`). FreeScout answers with `201 Created`, an empty body and the ID in the `Resource-ID` header, so the output item used to be empty. **Update** and **Delete** operations now return `{ success, statusCode }` instead of an empty item.
+- **Thread → Create** with type *Customer* now asks for the **Customer Email**, which FreeScout requires for customer threads.
+- **Conversation → Update** no longer sends `byUser: 0` when *By User* is left empty.
+- **FreeScout Trigger**: activating a workflow no longer fails when FreeScout returns the new webhook's ID only in the `Resource-ID` header.
+- **FreeScout Trigger**: changing the selected **events** of an active trigger now re-registers the webhook with the new events (previously the old webhook was kept with the old events). Webhooks beyond the first page of FreeScout's webhook list are found as well.
+
 ## 0.4.0 - 2026-07-08
 
 ### Added

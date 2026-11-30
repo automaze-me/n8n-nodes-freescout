@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['user'], operation: ['delete'] };
 
@@ -10,7 +11,7 @@ export const userDeleteDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show },
-		routing: { request: { method: 'DELETE', url: '=/users/{{$value}}' } },
+		routing: { request: { method: 'DELETE', url: '=/users/{{$value}}' }, output: { postReceive: [writeResponsePostReceive] } },
 	},
 	{
 		displayName: 'By User ID',

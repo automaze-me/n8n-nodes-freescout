@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['conversation'], operation: ['updateCustomFields'] };
 
@@ -10,7 +11,7 @@ export const conversationUpdateCustomFieldsDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show },
-		routing: { request: { method: 'PUT', url: '=/conversations/{{$value}}/custom_fields' } },
+		routing: { request: { method: 'PUT', url: '=/conversations/{{$value}}/custom_fields' }, output: { postReceive: [writeResponsePostReceive] } },
 	},
 	{
 		displayName: 'Custom Fields',
