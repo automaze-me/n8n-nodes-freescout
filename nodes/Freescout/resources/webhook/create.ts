@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['webhook'], operation: ['create'] };
 
@@ -28,6 +29,7 @@ export const webhookCreateDescription: INodeProperties[] = [
 		description: 'URL that will be called when any of the events occur',
 		routing: {
 			request: { method: 'POST', url: '/webhooks' },
+			output: { postReceive: [writeResponsePostReceive] },
 			send: { type: 'body', property: 'url' },
 		},
 	},

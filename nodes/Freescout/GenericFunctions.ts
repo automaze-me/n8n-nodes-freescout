@@ -47,6 +47,37 @@ export function embeddedPostReceive(key: string) {
 }
 
 /**
+ * Read the ID FreeScout returns in the `Resource-ID` response header.
+ * Create endpoints answer `201 Created` with this header and an empty body.
+ */
+export function getResourceId(headers: IDataObject | undefined): number | string | undefined {
+	const raw = headers?.['resource-id'] ?? headers?.['Resource-ID'];
+	const value = Array.isArray(raw) ? raw[0] : raw;
+	if (value === undefined || value === null || value === '') return undefined;
+	const id = Number(value);
+	return Number.isNaN(id) ? String(value) : id;
+}
+
+/**
+ * Declarative postReceive for create/update/delete operations.
+ * FreeScout returns `201` (with `Resource-ID` header) or `204` without a body, which
+ * would otherwise yield an empty item. Emit `{ success, statusCode, id? }` instead.
+ * Responses that do carry a JSON body are passed through unchanged.
+ */
+export async function writeResponsePostReceive(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	const body = response.body;
+	if (body !== null && typeof body === 'object') return items;
+	const json: IDataObject = { success: true, statusCode: response.statusCode };
+	const id = getResourceId(response.headers as IDataObject);
+	if (id !== undefined) json.id = id;
+	return [{ json }];
+}
+
+/**
  * Build a single FreeScout thread object from a "Threads" fixedCollection entry.
  * Only meaningful fields are emitted; empties are dropped so the API gets a clean
  * payload (`user` is only sent for message/note when > 0; `customer` only when an
@@ -119,5 +150,19 @@ export async function presendThreadBody(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	requestOptions.body = pruneEmpty((requestOptions.body as IDataObject) ?? {});
+	return requestOptions;
+}
+
+/**
+ * Update-conversation body: `byUser` defaults to 0 in the UI, which means "not set".
+ * Omit it then instead of sending `byUser: 0` to FreeScout.
+ */
+export async function presendConversationUpdateBody(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const body = (requestOptions.body as IDataObject) ?? {};
+	if (!body.byUser) delete body.byUser;
+	requestOptions.body = body;
 	return requestOptions;
 }

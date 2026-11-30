@@ -12,32 +12,62 @@ import {
 } from 'n8n-workflow';
 import { verifySignature } from './GenericFunctions';
 import { WEBHOOK_EVENTS } from '../Freescout/resources/webhook/create';
+import { getResourceId } from '../Freescout/GenericFunctions';
 
 async function freescoutApiRequest(
 	this: IHookFunctions,
 	method: IHttpRequestMethods,
 	resource: string,
 	body: IDataObject = {},
-): Promise<IDataObject> {
+	qs: IDataObject = {},
+): Promise<{ body: IDataObject; headers: IDataObject }> {
 	const credentials = await this.getCredentials('freescoutApi');
 	const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
 	const options = {
 		method,
 		body,
+		qs,
 		url: `${baseUrl}/api${resource}`,
 		headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 		json: true,
+		// Needed to read the Resource-ID header: FreeScout answers POST /webhooks
+		// with 201 and an empty body.
+		returnFullResponse: true,
 	};
 	if (method === 'GET' || Object.keys(body).length === 0) delete (options as IDataObject).body;
+	if (Object.keys(qs).length === 0) delete (options as IDataObject).qs;
 	try {
-		return (await this.helpers.httpRequestWithAuthentication.call(
+		const response = (await this.helpers.httpRequestWithAuthentication.call(
 			this,
 			'freescoutApi',
 			options,
-		)) as IDataObject;
+		)) as { body?: unknown; headers?: IDataObject };
+		const responseBody =
+			response.body !== null && typeof response.body === 'object' ? (response.body as IDataObject) : {};
+		return { body: responseBody, headers: response.headers ?? {} };
 	} catch (error) {
 		throw new NodeApiError(this.getNode(), error as JsonObject);
 	}
+}
+
+/** Fetch all registered webhooks, following FreeScout's page/pageSize pagination. */
+async function listWebhooks(this: IHookFunctions): Promise<IDataObject[]> {
+	const webhooks: IDataObject[] = [];
+	for (let page = 1; ; page++) {
+		const { body } = await freescoutApiRequest.call(this, 'GET', '/webhooks', {}, { page });
+		const list = ((body._embedded as IDataObject)?.webhooks as IDataObject[]) ?? [];
+		webhooks.push(...list);
+		const pageInfo = (body.page as IDataObject) ?? {};
+		if (list.length === 0 || Number(pageInfo.number ?? page) >= Number(pageInfo.totalPages ?? 0)) {
+			return webhooks;
+		}
+	}
+}
+
+/** Whether a registered webhook subscribes to exactly the selected events. */
+export function hasSameEvents(registered: unknown, selected: string[]): boolean {
+	const events = Array.isArray(registered) ? registered.map(String) : [];
+	return events.length === selected.length && selected.every((event) => events.includes(event));
 }
 
 export class FreescoutTrigger implements INodeType {
@@ -86,15 +116,19 @@ export class FreescoutTrigger implements INodeType {
 		default: {
 			async checkExists(this: IHookFunctions): Promise<boolean> {
 				const webhookUrl = this.getNodeWebhookUrl('default');
+				const events = this.getNodeParameter('events') as string[];
 				const webhookData = this.getWorkflowStaticData('node');
-				const response = await freescoutApiRequest.call(this, 'GET', '/webhooks');
-				const embedded = (response._embedded as IDataObject) ?? {};
-				const list = (embedded.webhooks as IDataObject[]) ?? [];
-				for (const hook of list) {
-					if (hook.url === webhookUrl) {
-						webhookData.webhookId = hook.id;
-						return true;
+				for (const hook of await listWebhooks.call(this)) {
+					if (hook.url !== webhookUrl) continue;
+					if (!hasSameEvents(hook.events, events)) {
+						// The selected events changed since the webhook was registered:
+						// remove it so create() registers one with the current events.
+						await freescoutApiRequest.call(this, 'DELETE', `/webhooks/${hook.id}`);
+						delete webhookData.webhookId;
+						return false;
 					}
+					webhookData.webhookId = hook.id;
+					return true;
 				}
 				return false;
 			},
@@ -103,11 +137,12 @@ export class FreescoutTrigger implements INodeType {
 				const webhookUrl = this.getNodeWebhookUrl('default');
 				const events = this.getNodeParameter('events') as string[];
 				const webhookData = this.getWorkflowStaticData('node');
-				const response = await freescoutApiRequest.call(this, 'POST', '/webhooks', {
+				const { body, headers } = await freescoutApiRequest.call(this, 'POST', '/webhooks', {
 					url: webhookUrl,
 					events,
 				});
-				const id = response.id ?? (response._embedded as IDataObject)?.id;
+				const id =
+					getResourceId(headers) ?? body.id ?? (body._embedded as IDataObject | undefined)?.id;
 				if (!id) return false;
 				webhookData.webhookId = id;
 				return true;
@@ -118,7 +153,10 @@ export class FreescoutTrigger implements INodeType {
 				if (!webhookData.webhookId) return true;
 				try {
 					await freescoutApiRequest.call(this, 'DELETE', `/webhooks/${webhookData.webhookId}`);
-				} catch {
+				} catch (error) {
+					this.logger.warn(
+						`FreeScout Trigger: could not delete webhook ${String(webhookData.webhookId)}: ${(error as Error).message}`,
+					);
 					return false;
 				}
 				delete webhookData.webhookId;

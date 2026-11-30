@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { presendConversationUpdateBody, writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['conversation'], operation: ['update'] };
 
@@ -10,7 +11,11 @@ export const conversationUpdateDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show },
-		routing: { request: { method: 'PUT', url: '=/conversations/{{$value}}' } },
+		routing: {
+			request: { method: 'PUT', url: '=/conversations/{{$value}}' },
+			send: { preSend: [presendConversationUpdateBody] },
+			output: { postReceive: [writeResponsePostReceive] },
+		},
 	},
 	{
 		displayName: 'By User (User ID)',

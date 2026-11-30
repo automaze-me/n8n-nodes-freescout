@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['conversation'], operation: ['updateTags'] };
 
@@ -10,7 +11,7 @@ export const conversationUpdateTagsDescription: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show },
-		routing: { request: { method: 'PUT', url: '=/conversations/{{$value}}/tags' } },
+		routing: { request: { method: 'PUT', url: '=/conversations/{{$value}}/tags' }, output: { postReceive: [writeResponsePostReceive] } },
 	},
 	{
 		displayName: 'Tags',

@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['customer'], operation: ['setOrganization'] };
 
@@ -11,7 +12,7 @@ export const customerSetOrganizationDescription: INodeProperties[] = [
 		required: true,
 		displayOptions: { show },
 		description: 'Assign/update the customer organization membership (requires the CRM module)',
-		routing: { request: { method: 'PUT', url: '=/customers/{{$value}}/organization' } },
+		routing: { request: { method: 'PUT', url: '=/customers/{{$value}}/organization' }, output: { postReceive: [writeResponsePostReceive] } },
 	},
 	{
 		displayName: 'Organization ID',

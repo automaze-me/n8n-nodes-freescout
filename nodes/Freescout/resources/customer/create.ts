@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['customer'], operation: ['create'] };
 
@@ -13,6 +14,7 @@ export const customerCreateDescription: INodeProperties[] = [
 		description: 'Primary email (a customer needs at least an email or a first name)',
 		routing: {
 			request: { method: 'POST', url: '/customers' },
+			output: { postReceive: [writeResponsePostReceive] },
 			send: { type: 'body', property: 'email' },
 		},
 	},

@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { presendConversationBody } from '../../GenericFunctions';
+import { presendConversationBody, writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['conversation'], operation: ['create'] };
 
@@ -226,6 +226,7 @@ export const conversationCreateDescription: INodeProperties[] = [
 		displayOptions: { show },
 		routing: {
 			request: { method: 'POST', url: '/conversations' },
+			output: { postReceive: [writeResponsePostReceive] },
 			send: { preSend: [presendConversationBody] },
 		},
 	},

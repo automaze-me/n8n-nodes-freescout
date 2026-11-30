@@ -1,9 +1,10 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { writeResponsePostReceive } from '../../GenericFunctions';
 
 const show = { resource: ['user'], operation: ['create'] };
 
 export const userCreateDescription: INodeProperties[] = [
-	{ displayName: 'First Name', name: 'firstName', type: 'string', default: '', required: true, displayOptions: { show }, routing: { request: { method: 'POST', url: '/users' }, send: { type: 'body', property: 'firstName' } } },
+	{ displayName: 'First Name', name: 'firstName', type: 'string', default: '', required: true, displayOptions: { show }, routing: { request: { method: 'POST', url: '/users' }, output: { postReceive: [writeResponsePostReceive] }, send: { type: 'body', property: 'firstName' } } },
 	{ displayName: 'Last Name', name: 'lastName', type: 'string', default: '', required: true, displayOptions: { show }, routing: { send: { type: 'body', property: 'lastName' } } },
 	{ displayName: 'Email', name: 'email', type: 'string', placeholder: 'name@email.com', default: '', required: true, displayOptions: { show }, routing: { send: { type: 'body', property: 'email' } } },
 	{
